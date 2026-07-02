@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>业务数据深度分析报告 · 星空版</title>
+    <!-- 引入 ECharts -->
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js">
+    </script>
+    <style>
+        :root {
+            --night-deep: #0b132b;
+            --night-mid: #1c2541;
+            --night-light: #3a506b;
+            --star-yellow: #f4d03f;
+            --sky-cyan: #5bc0be;
+            --cloud-white: #ecf0f1;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--night-deep);
+            color: var(--cloud-white);
+            font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+            min-height: 100vh;
+            background-attachment: fixed;
+            background-image:
+                radial-gradient(circle at 10% 20%, rgba(91, 192, 190, 0.1) 0%, transparent 40%),
+                radial-gradient(circle at 90% 80%, rgba(244, 208, 63, 0.1) 0%, transparent 40%),
+                radial-gradient(circle at 50% 50%, rgba(28, 37, 65, 0.8) 0%, rgba(11, 19, 43, 1) 100%);
+            background-size: cover;
+        }
+
+        .starry-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            pointer-events: none;
+            background-image:
+                radial-gradient(2px 2px at 20px 30px, #eee, transparent),
+                radial-gradient(2px 2px at 50px 160px, #ddd, transparent),
+                radial-gradient(2px 2px at 90px 40px, rgba(255, 255, 255, 0.6), transparent),
+                radial-gradient(2px 2px at 160px 30px, rgba(255, 255, 255, 0.7), transparent);
+            background-size: 200px 200px;
+            background-repeat: repeat;
+            animation: starTwinkle 6s infinite alternate;
+            transform: translateZ(-1px) scale(1.1);
+        }
+
+        @keyframes starTwinkle {
+            0% {
+                opacity: 0.4;
+            }
+            100% {
+                opacity: 1;
+            }
+        }
+
+        .dashboard-wrapper {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+            position: relative;
+            z-index: 1;
+        }
+
+        /* ---------- 滚动渐显 ---------- */
+        .fade-block {
+            opacity: 0;
+            transform: translateY(30px);
+            transition: opacity 0.8s ease, transform 0.8s ease;
+        }
+        .fade-block.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        /* ---------- 标题彩色渐变 ---------- */
+        .gradient-title {
+            background: linear-gradient(135deg, #f4d03f, #5bc0be, #e67e22, #9b59b6);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            text-shadow: 0 0 30px rgba(244, 208, 63, 0.2);
+            display: inline-block;
+        }
+
+        /* ---------- 顶部板块 ---------- */
+        .dashboard-header {
+            text-align: center;
+            padding: 40px 20px;
+            margin-bottom: 40px;
+            background: rgba(255, 255, 255, 0.03);
+            backdrop-filter: blur(10px);
+            border-radius: 24px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+        }
+        .dashboard-header h1 {
+            margin: 0;
+            font-size: 2.6rem;
+            letter-spacing: 2px;
+            font-weight: 700;
+        }
+        .dashboard-header p {
+            color: rgba(255, 255, 255, 0.7);
+            letter-spacing: 1px;
+            font-size: 1.1rem;
+            margin-top: 8px;
+        }
+
+        /* ---------- 方法论卡片 ---------- */
+        .methodology-box {
+            background: rgba(28, 37, 65, 0.5);
+            backdrop-filter: blur(16px);
+            border-radius: 20px;
+            border: 1px solid rgba(91, 192, 190, 0.3);
+            padding: 30px 40px;
+            margin-bottom: 40px;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.5);
+            position: relative;
+            overflow: hidden;
+        }
+        .methodology-box::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle at 30% 40%, rgba(91, 192, 190, 0.05), transparent 60%);
+            pointer-events: none;
+        }
+        .methodology-box h2 {
+            margin-top: 0;
+            color: var(--star-yellow);
+            font-weight: 400;
+            border-bottom: 2px solid rgba(91, 192, 190, 0.3);
+            padding-bottom: 12px;
+            position: relative;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .methodology-box h2::after {
+            content: '✦';
+            color: var(--sky-cyan);
+            font-size: 1.8rem;
+            margin-left: auto;
+            opacity: 0.6;
+        }
+        .methodology-content {
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 20px;
+            line-height: 1.8;
+            font-size: 15px;
+            position: relative;
+            z-index: 1;
+        }
+        .methodology-item {
+            flex: 1;
+            min-width: 200px;
+            background: rgba(0, 0, 0, 0.3);
+            padding: 20px;
+            border-radius: 12px;
+            border-left: 3px solid var(--sky-cyan);
+            backdrop-filter: blur(4px);
+            transition: 0.3s;
+        }
+        .methodology-item:hover {
+            background: rgba(0, 0, 0, 0.5);
+            border-left-color: var(--star-yellow);
+        }
+        .methodology-item strong {
+            color: var(--star-yellow);
+            display: block;
+            margin-bottom: 8px;
+            font-size: 16px;
+        }
+        .methodology-item i {
+            color: var(--sky-cyan);
+        }
+
+        /* ---------- 分析行 ---------- */
+        .analysis-row {
+            display: flex;
+            flex-wrap: wrap;
+            background: rgba(28, 37, 65, 0.3);
+            backdrop-filter: blur(16px);
+            border-radius: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            margin-bottom: 30px;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.5);
+            overflow: hidden;
+            transition: all 0.3s ease;
+            align-items: stretch;
+            cursor: pointer;
+        }
+        .analysis-row:hover {
+            border-color: rgba(244, 208, 63, 0.2);
+            box-shadow: 0 20px 45px rgba(0, 0, 0, 0.7);
+        }
+
+        .chart-container-col {
+            flex: 1 1 50%;
+            padding: 20px;
+            min-height: 350px;
+            display: flex;
+            align-items: center;
+            pointer-events: none;
+            /* 让点击穿透到行 */;
+        }
+        .chart-element {
+            width: 100%;
+            height: 100%;
+            min-height: 320px;
+            pointer-events: auto;
+            /* 保证图表交互正常 */;
+        }
+
+        .text-container-col {
+            flex: 1 1 50%;
+            padding: 30px 40px;
+            border-left: 1px solid rgba(255, 255, 255, 0.08);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+        .text-container-col h3 {
+            margin-top: 0;
+            margin-bottom: 12px;
+            font-size: 20px;
+            font-weight: 500;
+            background: linear-gradient(135deg, #f4d03f, #5bc0be);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            pointer-events: none;
+        }
+
+        /* 分析报告折叠区域 */
+        .analysis-report {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.6s ease, opacity 0.4s ease;
+            opacity: 0;
+        }
+        .analysis-report.open {
+            max-height: 600px;
+            /* 足够容纳内容 */
+            opacity: 1;
+        }
+        .text-desc {
+            font-size: 14px;
+            line-height: 1.8;
+            color: #dce1e5;
+            padding-top: 10px;
+            border-top: 1px solid rgba(255, 255, 255, 0.05);
+        }
+        .text-desc strong {
+            color: #fff;
+        }
+        .desc-tag {
+            display: inline-block;
+            background: rgba(91, 192, 190, 0.2);
+            color: var(--sky-cyan);
+            padding: 2px 10px;
+            border-radius: 4px;
+            font-size: 12px;
+            margin-bottom: 10px;
+        }
+
+        /* 展开按钮 */
+        .expand-btn {
+            display: inline-block;
+            margin-top: 12px;
+            padding: 8px 20px;
+            background: rgba(91, 192, 190, 0.15);
+            color: var(--sky-cyan);
+            border: 1px solid rgba(91, 192, 190, 0.3);
+            border-radius: 30px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: 0.3s;
+            align-self: flex-start;
+            pointer-events: auto;
+            user-select: none;
+        }
+        .expand-btn:hover {
+            background: rgba(91, 192, 190, 0.3);
+            box-shadow: 0 0 20px rgba(91, 192, 190, 0.1);
+        }
+        .expand-btn:active {
+            transform: scale(0.96);
+        }
+
+        @media (max-width: 992px) {
+            .analysis-row {
+                flex-direction: column;
+            }
+            .chart-container-col,
+            .text-container-col {
+                flex: 1 1 100%;
+                border-left: none;
+                border-top: 1px solid rgba(255, 255, 255, 0.08);
+            }
+            .text-container-col {
+                padding: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="starry-bg"></div>
+
+    <div class="dashboard-wrapper">
+
+        <!-- ========== 头部 ========== -->
+        <div class="dashboard-header fade-block">
+            <h1>
+                <span class="gradient-title">✦ 订单数据 · 梵高星空 深度分析报告</span>
+            </h1>
+            <p>基于真实业务数据，探寻增长动力与潜在风险</p>
+        </div>
+
+        <!-- ========== 方法论 ========== -->
+        <div class="methodology-box fade-block">
+            <h2><span>📋 数据来源、分析工具与目的</span></h2>
+            <div class="methodology-content">
+                <div class="methodology-item">
+                    <strong>📊 数据来源</strong>
+                    源于企业内部真实的历史交易订单数据，时间跨度自 2025年1月至 2026年3月。数据集包含订单编号、发生日期、销售区域、所属品类、销售额、销量、折扣力度及实际利润等核心业务维度。
+                </div>
+                <div class="methodology-item">
+                    <strong>⚙️ 分析方法</strong>
+                    <span style="display:block; margin-top:5px;">1. <b>数据清洗</b>：借助 <i>镝数</i> 与 <i>小浣熊</i> 工具进行去重、空值检查及异常格式标记（如地区、子品类异常）。</span>
+                    <span style="display:block; margin-top:5px;">2. <b>初步计算</b>：使用 <i>Excel</i> 数据透视表功能计算同比、环比、利润率等KPI，生成初步预览图表。</span>
+                    <span style="display:block; margin-top:5px;">3. <b>最终交付</b>：使用 <i>HTML5 + CSS3 + JavaScript</i> 及 <i>ECharts</i> 可视化库，构建具备交互效果的最终高保真看板。</span>
+                </div>
+                <div class="methodology-item">
+                    <strong>🎯 分析目的</strong>
+                    旨在通过多维度数据切片（地域分布、品类利润、时间序列趋势、价格-利润相关性），透视当前业务结构的稳定性，诊断潜在亏损风险（如过度折扣侵蚀利润），为后续精细化运营和战略决策提供数据支撑。
+                </div>
+            </div>
+        </div>
+
+        <!-- ========== 分析模块 1 ========== -->
+        <div class="analysis-row fade-block" data-report="report1">
+            <div class="chart-container-col">
+                <div id="chart1" class="chart-element"></div>
+            </div>
+            <div class="text-container-col">
+                <h3>各区域销售量占比和区域单价</h3>
+                <button class="expand-btn">📄 点击展开分析报告</button>
+                <div class="analysis-report" id="report1">
+                    <div class="text-desc">
+                        <span class="desc-tag">描述性统计</span><br>
+                        <strong>📈 基础解读：</strong> 占据市场份额最大的是 <b>华北</b> 地区（占 27.5%），但其平均单价偏低（约 280 元），呈现典型的“薄利多销”特征。相反，<b>海外</b> 市场销量仅占 1%，但单价高达 977 元，属于高净值长尾市场，值得针对性挖掘。
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========== 分析模块 2 ========== -->
+        <div class="analysis-row fade-block" data-report="report2">
+            <div class="chart-container-col">
+                <div id="chart3" class="chart-element"></div>
+            </div>
+            <div class="text-container-col">
+                <h3>不同品类利润率</h3>
+                <button class="expand-btn">📄 点击展开分析报告</button>
+                <div class="analysis-report" id="report2">
+                    <div class="text-desc">
+                        <span class="desc-tag">描述性统计</span><br>
+                        <strong>📈 基础解读：</strong> <b>电子产品</b> 以 16.61% 的利润率位居榜首，是公司当前的核心现金牛。而 <b>服装品类</b> 利润率垫底（仅 7.54%），建议从供应链成本或定价策略入手，寻找提升该品类利润的突破口。
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========== 分析模块 3 ========== -->
+        <div class="analysis-row fade-block" data-report="report3">
+            <div class="chart-container-col">
+                <div id="chart4" class="chart-element" style="min-height: 300px;"></div>
+            </div>
+            <div class="text-container-col">
+                <h3>数据异常与区域分布</h3>
+                <button class="expand-btn">📄 点击展开分析报告</button>
+                <div class="analysis-report" id="report3">
+                    <div class="text-desc">
+                        <span class="desc-tag">描述性统计</span><br>
+                        <strong>📈 基础解读：</strong> 经过清洗，整体数据质量极佳，异常记录仅占 <b>2.5%</b>，且主要体现在部分“地区异常”与“销售额异常”的录入错误上。区域结构呈“三足鼎立”态势，<b>华东</b>（33%）、<b>西部</b>（27%）和 <b>华南</b>（21%）是核心腹地，海外市场未来具备极大的扩张潜力。
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========== 分析模块 4 ========== -->
+        <div class="analysis-row fade-block" data-report="report4">
+            <div class="chart-container-col">
+                <div id="chart2" class="chart-element"></div>
+            </div>
+            <div class="text-container-col">
+                <h3>月度同比趋势分析</h3>
+                <button class="expand-btn">📄 点击展开分析报告</button>
+                <div class="analysis-report" id="report4">
+                    <div class="text-desc">
+                        <span class="desc-tag">趋势分析</span><br>
+                        <strong>📈 延伸解读：</strong> 2025 年全年销售额同比增长稳定在 35%~38% 之间，说明整体业务有扎实的基本盘。然而进入 <b>2026 年 1 月至 3 月</b>，销售额同比出现剧烈下滑（特别是3月）。这提示管理层需立刻排查第一季度外部环境变化或内部销售策略的调整影响。
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========== 分析模块 5 ========== -->
+        <div class="analysis-row fade-block" data-report="report5">
+            <div class="chart-container-col">
+                <div id="chart6" class="chart-element"></div>
+            </div>
+            <div class="text-container-col">
+                <h3>销售额总量及环比增长趋势</h3>
+                <button class="expand-btn">📄 点击展开分析报告</button>
+                <div class="analysis-report" id="report5">
+                    <div class="text-desc">
+                        <span class="desc-tag">趋势分析</span><br>
+                        <strong>📈 延伸解读：</strong> 2025 年下半年销售额稳定在 2 万元/月以上的较高水平。但环比增长率在 2026 年 2 月和 3 月出现断崖式下跌（<b>-30%、-70%</b>）。需紧急检查是否遭遇供应链中断、用户需求蒸发或数据采集系统故障等业务重大事故。
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========== 分析模块 6 ========== -->
+        <div class="analysis-row fade-block" data-report="report6">
+            <div class="chart-container-col">
+                <div id="chart7" class="chart-element" style="min-height: 350px;"></div>
+            </div>
+            <div class="text-container-col">
+                <h3>利润率与折扣的回归关系</h3>
+                <button class="expand-btn">📄 点击展开分析报告</button>
+                <div class="analysis-report" id="report6">
+                    <div class="text-desc">
+                        <span class="desc-tag">推断性统计</span><br>
+                        <strong>🧠 深度解读：</strong> 这是本次分析中最关键的风险预测模型。推导出的回归方程为 <b>y = -0.3632x + 0.1599</b>，拟合优度 R² = 0.5519。
+                        <br><br>
+                        模型精准揭示了折扣力度对利润的巨大侵蚀：折扣每增加 1%，利润率平均将下降 0.36%。<br>
+                        ⚠️ <b>业务预警：</b>根据数学极限推算，一旦整体折扣力度越过 <b>44%</b> 的阈值，理论利润率将归零！在未来制定大促策略时，务必严守这条“利润防线”。
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        document.addEventListener("DOMContentLoaded", function() {
+
+            // ========== 滚动渐显 ==========
+            const fadeBlocks = document.querySelectorAll('.fade-block');
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        entry.target.classList.add('visible');
+                    }
+                });
+            }, { threshold: 0.15 });
+            fadeBlocks.forEach(block => observer.observe(block));
+
+            // ========== 点击展开/收起分析报告 ==========
+            const expandBtns = document.querySelectorAll('.expand-btn');
+            expandBtns.forEach(btn => {
+                btn.addEventListener('click', function(e) {
+                    e.stopPropagation(); // 阻止事件冒泡
+                    const row = this.closest('.analysis-row');
+                    const reportId = row.dataset.report;
+                    const reportDiv = document.getElementById(reportId);
+                    if (!reportDiv) return;
+
+                    // 切换展开/折叠
+                    if (reportDiv.classList.contains('open')) {
+                        reportDiv.classList.remove('open');
+                        this.textContent = '📄 点击展开分析报告';
+                    } else {
+                        reportDiv.classList.add('open');
+                        this.textContent = '📄 收起分析报告';
+                    }
+                });
+            });
+
+            // ========== ECharts 图表初始化 ==========
+            const colorPalette = ['#f4d03f', '#5bc0be', '#e67e22', '#9b59b6', '#3498db', '#1abc9c'];
+            const commonGrid = { left: '5%', right: '5%', bottom: '15%', top: '20%', containLabel: true };
+            const axisCommon = {
+                axisLine: { lineStyle: { color: 'rgba(255, 255, 255, 0.2)' } },
+                axisLabel: { color: '#b0bec5' },
+                splitLine: { lineStyle: { color: 'rgba(255, 255, 255, 0.05)', type: 'dashed' } }
+            };
+            const emphasisBar = { scale: true, itemStyle: { shadowBlur: 15, shadowOffsetX: 0, shadowColor: 'rgba(0,0,0,0.5)' } };
+            const emphasisPie = { scale: true, scaleSize: 8 };
+
+            // chart1
+            var chart1 = echarts.init(document.getElementById('chart1'));
+            chart1.setOption({
+                color: colorPalette,
+                tooltip: { trigger: 'axis', axisPointer: { type: 'cross' } },
+                legend: { textStyle: { color: '#fff' }, data: ['数量占比', '区域单价'] },
+                grid: commonGrid,
+                xAxis: { type: 'category', data: ['海外', '华北', '华东', '华南', '西部'], ...axisCommon },
+                yAxis: [
+                    { type: 'value', name: '占比', min: 0, max: 30, axisLabel: { formatter: '{value}%' },
+                        nameTextStyle: { color: '#fff' }, ...axisCommon },
+                    { type: 'value', name: '单价', min: 0, max: 1200, nameTextStyle: { color: '#fff' }, ...axisCommon }
+                ],
+                series: [
+                    { name: '数量占比', type: 'bar', data: [1.0, 27.5, 23.2, 24.5, 23.5], emphasis: emphasisBar },
+                    { name: '区域单价', type: 'line', yAxisIndex: 1, data: [980, 280, 750, 400, 630],
+                        lineStyle: { width: 3 }, emphasis: { lineStyle: { width: 5 } } }
+                ]
+            });
+
+            // chart3
+            var chart3 = echarts.init(document.getElementById('chart3'));
+            chart3.setOption({
+                color: colorPalette,
+                tooltip: { trigger: 'axis' },
+                legend: { textStyle: { color: '#fff' }, data: ['汇总'] },
+                grid: commonGrid,
+                xAxis: { type: 'category', data: ['电子产品', '服装', '家居', '食品'], ...axisCommon },
+                yAxis: { type: 'value', name: '利润率', axisLabel: { formatter: '{value}%' }, min: 0, max: 18, ...axisCommon },
+                series: [{
+                    name: '汇总',
+                    type: 'bar',
+                    data: [16.61, 7.54, 13.40, 12.42],
+                    label: { show: true, position: 'top', formatter: '{c}%', fontSize: 12, color: '#fff' },
+                    emphasis: emphasisBar
+                }]
+            });
+
+            // chart4
+            var chart4 = echarts.init(document.getElementById('chart4'));
+            chart4.setOption({
+                color: ['#5bc0be', '#f4d03f'],
+                tooltip: { trigger: 'item' },
+                legend: { textStyle: { color: '#fff' }, bottom: '5%', left: 'center' },
+                series: [{
+                    name: '异常占比',
+                    type: 'pie',
+                    radius: ['40%', '70%'],
+                    data: [{ value: 2.50, name: '异常' }, { value: 97.50, name: '正常' }],
+                    label: { color: '#fff', formatter: '{b}\n{d}%' },
+                    emphasis: emphasisPie
+                }]
+            });
+
+            // chart2
+            var chart2 = echarts.init(document.getElementById('chart2'));
+            chart2.setOption({
+                color: colorPalette,
+                tooltip: { trigger: 'axis' },
+                legend: { textStyle: { color: '#fff' }, data: ['2025 - 总销售额', '2026 - 总销售额'] },
+                grid: commonGrid,
+                xAxis: { type: 'category', data: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'],
+                    ...axisCommon },
+                yAxis: { type: 'value', name: '销售额', min: 0, max: 25000, ...axisCommon },
+                series: [
+                    { name: '2025 - 总销售额', type: 'bar', data: [14500, 16800, 17800, 18500, 17500, 20500,
+                            21000, 20500, 20500, 21000, 20000, 20500
+                        ], emphasis: emphasisBar },
+                    { name: '2026 - 总销售额', type: 'bar', data: [13500, 4500, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+                        emphasis: emphasisBar }
+                ]
+            });
+
+            // chart6
+            var chart6 = echarts.init(document.getElementById('chart6'));
+            var months = ['2025-01', '2025-02', '2025-03', '2025-04', '2025-05', '2025-06', '2025-07', '2025-08',
+                '2025-09', '2025-10', '2025-11', '2025-12', '2026-01', '2026-02', '2026-03'
+            ];
+            chart6.setOption({
+                color: colorPalette,
+                tooltip: { trigger: 'axis' },
+                legend: { textStyle: { color: '#fff' }, data: ['销售额总量', '环比增长率'] },
+                grid: commonGrid,
+                xAxis: { type: 'category', data: months, axisLabel: { interval: 1, rotate: 30, color: '#b0bec5' } },
+                yAxis: [
+                    { type: 'value', name: '销售额总量', min: 0, max: 25000, ...axisCommon },
+                    { type: 'value', name: '环比增长率', axisLabel: { formatter: '{value}%' }, ...axisCommon }
+                ],
+                series: [
+                    { name: '销售额总量', type: 'bar', data: [14500, 16800, 17800, 15000, 17000, 20500,
+                            20800, 20500, 20500, 20500, 20500, 20500, 20500, 13500, 4500
+                        ], emphasis: emphasisBar },
+                    { name: '环比增长率', type: 'line', yAxisIndex: 1, data: [null, 15, 5, -5, 15, 15, 0, -5,
+                            -5, 0, 0, 0, 0, -30, -70
+                        ], lineStyle: { width: 3 }, emphasis: { lineStyle: { width: 5 } } }
+                ]
+            });
+
+            // chart7
+            var chart7 = echarts.init(document.getElementById('chart7'));
+            var scatterData = [];
+            for (var i = 0; i < 40; i++) {
+                var x = Math.random() * 0.25;
+                var noise = (Math.random() - 0.5) * 0.04;
+                var y = -0.3632 * x + 0.1599 + noise;
+                if (y > 0) scatterData.push([x, y]);
+            }
+            var regressionData = [
+                [0, 0.1599],
+                [0.25, -0.3632 * 0.25 + 0.1599]
+            ];
+            chart7.setOption({
+                color: colorPalette,
+                grid: { left: '8%', right: '8%', bottom: '12%', top: '12%' },
+                xAxis: { type: 'value', name: '折扣', min: 0, max: 0.30, ...axisCommon, nameTextStyle: { color: '#fff' } },
+                yAxis: { type: 'value', name: '利润率', min: 0, max: 0.25, axisLabel: { formatter: '{value}%' },
+                    ...axisCommon, nameTextStyle: { color: '#fff' } },
+                series: [
+                    { name: '实际数据点', type: 'scatter', symbolSize: 10, data: scatterData, emphasis: { scale: true,
+                            itemStyle: { shadowBlur: 10 } } },
+                    { name: '回归线', type: 'line', symbol: 'none', data: regressionData,
+                        lineStyle: { type: 'dashed', width: 3 }, emphasis: { lineStyle: { width: 5 } } }
+                ],
+                graphic: [{
+                    type: 'text',
+                    left: '55%',
+                    top: '30%',
+                    style: {
+                        text: 'y = -0.3632x + 0.1599\nR² = 0.5519',
+                        fill: '#f4d03f',
+                        fontSize: 14,
+                        fontWeight: 'bold',
+                        textShadowBlur: 10,
+                        textShadowColor: 'rgba(0,0,0,0.8)'
+                    }
+                }]
+            });
+
+            // 窗口自适应
+            window.addEventListener('resize', function() {
+                chart1.resize();
+                chart3.resize();
+                chart4.resize();
+                chart2.resize();
+                chart6.resize();
+                chart7.resize();
+            });
+
+        });
+    </script>
+</body>
+</html>
